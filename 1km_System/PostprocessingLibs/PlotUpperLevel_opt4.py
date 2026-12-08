@@ -1,0 +1,101 @@
+#!/usr/bin/env python
+
+import os
+import wrf
+import glob
+import cmaps
+import ctypes
+import pygrib
+import argparse
+import warnings
+import matplotlib
+matplotlib.use('Agg')
+import numpy as np
+import multiprocessing as mp
+import matplotlib.pyplot as plt
+from scipy import signal
+from netCDF4 import Dataset
+from mpl_toolkits.basemap import Basemap
+
+SWRCFS = os.getenv('SWRCFS')
+SWRCFSP = os.getenv('SWRCFSP')
+
+def calculate_pressure_level(file_name,pressure_level):
+    flag=flag=Dataset(file_name)
+    tc=wrf.getvar(flag,'tc',timeidx=0,meta=False)
+    td=wrf.getvar(flag,'rh',timeidx=0,meta=False)
+    pressure=wrf.getvar(flag,'pressure',timeidx=0,meta=False)
+    trans=wrf.getvar(flag,'uvmet',timeidx=0,meta=False)
+    u=trans[0,:]
+    v=trans[1,:]
+    tc850=wrf.interplevel(tc,pressure,pressure_level,missing=np.nan,meta=False)
+    td850=wrf.interplevel(td,pressure,pressure_level,missing=np.nan,meta=False)
+    u850=wrf.interplevel(u,pressure,pressure_level,missing=np.nan,meta=False)
+    v850=wrf.interplevel(v,pressure,pressure_level,missing=np.nan,meta=False)
+    return flag.variables['XLAT'][0,:,:],flag.variables['XLONG'][0,:,:],tc850,td850,u850,v850
+
+def plot_rh_temp_wind(lat,lon,t,rh,u,v,title,rhmin,rhmax,tmin,tmax,cmap,interval):
+    warnings.simplefilter('ignore')
+    window=np.zeros([4,4])+1/16.0
+   # m=Basemap(llcrnrlon=-80.066,llcrnrlat=34.849,\
+   #             urcrnrlon=-73.534,urcrnrlat=39.5131,\
+   #             projection='mill',resolution='h')
+    m=Basemap(llcrnrlon=np.nanmin(lon),llcrnrlat=np.nanmin(lat),\
+          urcrnrlon=np.nanmax(lon),urcrnrlat=np.nanmax(lat),\
+          projection='mill',resolution='h')
+    parallels=np.arange(0.,90,2.5)
+    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=15, color='none')
+    meridians=np.arange(180.,360.,5)
+    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=15, color='none')
+    m.drawcoastlines()
+    m.drawstates(linewidth=2.0)
+    m.drawcountries()
+    x,y=m(lon,lat)
+
+    ttd=rh
+    ttd[ttd>=rhmax]=rhmax
+    ttd[ttd<=rhmin]=rhmin
+    clevs=np.arange(rhmin,rhmax+0.5,0.5)
+    cs1=m.contourf(x,y,signal.convolve2d(ttd,window,boundary='symm',mode='same'),clevs,cmap=plt.cm.Greens,alpha=0.45)
+
+    clevs=np.arange(tmin,tmax,interval)
+    cs2=m.contour(x,y,signal.convolve2d(t,window,boundary='symm',mode='same'),clevs,colors=['red'],linewidths=2.0)
+    plt.clabel(cs2,inline=False,inline_spacing=3,fontsize=22,colors='red',fmt='%.1f')
+
+    cs3=m.quiver(x[::11,::11],y[::11,::11],u[::11,::11],v[::11,::11],np.hypot(u[::11,::11],v[::11,::11]),units='dots',scale=0.6,width=2,minlength=1.2,cmap='BuPu')
+    plt.title(title,fontsize=20)
+    #cb=m.colorbar(cs2,"left", size="5%", pad="2%")
+    #cb.set_label('Dew Point Temperature (Centigrade)')
+    cb1=m.colorbar(cs1,"right", size="5%", pad="2%", )
+    cb1.set_label('Relative Humidity (%)',fontsize=16)
+    #cbar.ax.tick_params(format="%.0f",labelsize=16)
+    return cs1,cs3,m
+
+def Thread(fcstdate,files,initdate):
+    pressures=np.array([850,700,500])
+    figure=plt.figure(figsize=(35,21))
+    for i,pressure in enumerate(pressures):
+        cdalat,cdalon,cdat,cdatd,cdau,cdav=calculate_pressure_level(files,pressure)
+        tdmin=np.nanmin(cdatd)
+        tdmax=np.nanmax(cdatd)
+        tmin=np.nanmin(cdat)
+        tmax=np.nanmax(cdat)
+        plt.subplot(2,2,i+1)
+        plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"Analysis "+str(int(pressure))+" hPa Valid@ "+fcstdate+"\nInit@ "+initdate,tdmin,tdmax,tmin,tmax,'jet',2.5)
+    plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.12,hspace=0.1)
+    plt.savefig(SWRCFSP+'/SWRC_1km_Ana/'+initdate+'/Upper_'+initdate+'_'+fcstdate+'.png')
+    plt.close()
+
+"""test!!!test"""
+warnings.simplefilter('ignore')
+parser=argparse.ArgumentParser(description="Plot Precipitation")
+parser.add_argument('a1',metavar='|Init Date|',type=str,help='Init Date\n')
+args=parser.parse_args()
+initdate=args.a1
+fcstdate=os.popen('ndate.exe +3 '+initdate).read().split('\n')[0]
+
+filename=SWRCFS+'/1km_System/Analysis_Product/'+initdate+'/wrfinput_d01.'+fcstdate[:4]+'-'+fcstdate[4:6]+'-'+fcstdate[6:8]+'_'+fcstdate[8:]+':00:00'
+
+if os.path.isfile(filename):
+    os.system('mkdir -p '+SWRCFSP+'/SWRC_1km_Ana/'+initdate)
+    Thread(fcstdate,filename,initdate)
