@@ -2,11 +2,21 @@
 
 import os
 import re
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 # Define paths
 SWRCFSP = os.getenv('SWRCFSP')
 current_dir = SWRCFSP+"/SWRC_1km_fcst/Current"
 html_file = os.path.join(current_dir, "index.html")
+
+def eastern_valid_label(utc_stamp):
+    """Format YYYYMMDDHH UTC in Eastern time, including the DST-aware UTC offset."""
+    utc_time = datetime.strptime(utc_stamp, '%Y%m%d%H').replace(tzinfo=timezone.utc)
+    local_time = utc_time.astimezone(ZoneInfo('America/New_York'))
+    offset_hours = int(local_time.utcoffset().total_seconds() / 3600)
+    return local_time.strftime('%Y-%m-%d %I:%M %p %Z') + f' (UTC {offset_hours:+d})'
+
 
 # HTML headers and styling
 header1 = """<!DOCTYPE html>
@@ -55,20 +65,20 @@ img {vertical-align: middle;}
 /* Caption text */
 .text {
   color: #ff0000;
-  font-size: 15px;
+  font-size: 16px;
   padding: 8px 12px;
   position: absolute;
-  bottom: 8px;
+  bottom: -32px;
   width: 100%;
   text-align: center;
 }
 /* Number text (1/3 etc) */
 .numbertext {
   color: #ff0000;
-  font-size: 18px;
+  font-size: 16px;
   padding: 8px 12px;
   position: absolute;
-  top: -5px; /* Move text slightly upward */
+  top: -32px; /* Move text slightly upward */
 }
 </style>
 </head>
@@ -162,7 +172,7 @@ with open(html_file, 'w') as flag_save:
         lead_time = parse_lead_time(image_name)
         if lead_time is not None:
             valid_time = get_valid_time(lead_time, init_time)
-            flag_save.write(chunk_1.format(image_name, lead_time, valid_time))
+            flag_save.write(chunk_1.format(image_name, lead_time, eastern_valid_label(valid_time)))
 
     flag_save.write(header2)
 
@@ -174,7 +184,7 @@ with open(html_file, 'w') as flag_save:
         lead_time = parse_lead_time(image_name)
         if lead_time is not None:
             valid_time = get_valid_time(lead_time, init_time)
-            flag_save.write(chunk_2.format(image_name, lead_time, valid_time))
+            flag_save.write(chunk_2.format(image_name, lead_time, eastern_valid_label(valid_time)))
 
     flag_save.write(header3)
 

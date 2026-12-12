@@ -8,6 +8,8 @@ import ctypes
 import pygrib
 import argparse
 import warnings
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import matplotlib
 matplotlib.use('Agg')
 import numpy as np
@@ -19,6 +21,12 @@ from mpl_toolkits.basemap import Basemap
 
 SWRCFS = os.getenv('SWRCFS')
 SWRCFSP = os.getenv('SWRCFSP')
+
+def eastern_time_label(utc_stamp):
+    """Convert WRF YYYYMMDDHH UTC timestamps to US Eastern time for display."""
+    utc_dt = datetime.strptime(str(utc_stamp), '%Y%m%d%H').replace(tzinfo=timezone.utc)
+    return utc_dt.astimezone(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %I:%M %p %Z')
+
 
 def calculate_pressure_level(file_name,pressure_level):
     flag=flag=Dataset(file_name)
@@ -44,9 +52,9 @@ def plot_rh_temp_wind(lat,lon,t,rh,u,v,title,rhmin,rhmax,tmin,tmax,cmap,interval
           urcrnrlon=np.nanmax(lon),urcrnrlat=np.nanmax(lat),\
           projection='mill',resolution='h')
     parallels=np.arange(0.,90,2.5)
-    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=15, color='none')
+    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=32, color='none')
     meridians=np.arange(180.,360.,5)
-    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=15, color='none')
+    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=32, color='none')
     m.drawcoastlines()
     m.drawstates(linewidth=2.0)
     m.drawcountries()
@@ -60,18 +68,21 @@ def plot_rh_temp_wind(lat,lon,t,rh,u,v,title,rhmin,rhmax,tmin,tmax,cmap,interval
 
     clevs=np.arange(tmin,tmax,interval)
     cs2=m.contour(x,y,signal.convolve2d(t,window,boundary='symm',mode='same'),clevs,colors=['red'],linewidths=2.0)
-    plt.clabel(cs2,inline=False,inline_spacing=3,fontsize=22,colors='red',fmt='%.1f')
+    plt.clabel(cs2,inline=False,inline_spacing=3,fontsize=32,colors='red',fmt='%.1f')
 
     cs3=m.quiver(x[::11,::11],y[::11,::11],u[::11,::11],v[::11,::11],np.hypot(u[::11,::11],v[::11,::11]),units='dots',scale=0.6,width=2,minlength=1.2,cmap='BuPu')
-    plt.title(title,fontsize=20)
+    plt.title(title,fontsize=32)
     #cb=m.colorbar(cs2,"left", size="5%", pad="2%")
     #cb.set_label('Dew Point Temperature (Centigrade)')
     cb1=m.colorbar(cs1,"right", size="5%", pad="2%", )
-    cb1.set_label('Relative Humidity (%)',fontsize=16)
-    #cbar.ax.tick_params(format="%.0f",labelsize=16)
+    cb1.set_label('Relative Humidity (%)',fontsize=32)
+    cb1.ax.tick_params(labelsize=32)
+    #cbar.ax.tick_params(format="%.0f",labelsize=19)
     return cs1,cs3,m
 
 def Thread(fcstdate,files,initdate,idx):
+    valid_et = eastern_time_label(fcstdate)
+    init_et = eastern_time_label(initdate)
     pressures=np.array([850,700,500])
     figure=plt.figure(figsize=(35,21))
     for i,pressure in enumerate(pressures):
@@ -81,8 +92,8 @@ def Thread(fcstdate,files,initdate,idx):
         tmin=np.nanmin(cdat)
         tmax=np.nanmax(cdat)
         plt.subplot(2,2,i+1)
-        plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"CDA PHSnABI + Wind "+str(int(pressure))+" hPa Valid@ "+fcstdate+"\nInit@ "+initdate,tdmin,tdmax,tmin,tmax,'jet',2.5)
-    plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.12,hspace=0.1)
+        plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"CDA PHSnABI + Wind "+str(int(pressure))+" hPa Valid@ "+valid_et+"\nInit@ "+init_et,tdmin,tdmax,tmin,tmax,'jet',2.5)
+    plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.20,hspace=0.20)
     plt.savefig(SWRCFSP+'/SWRC_1km_fcst/'+initdate+'/Upper_'+initdate+'_'+str(int(idx))+'.png')
     plt.close()
 

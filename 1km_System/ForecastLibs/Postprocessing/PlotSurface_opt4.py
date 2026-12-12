@@ -8,6 +8,8 @@ import ctypes
 import pygrib
 import argparse
 import warnings
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import matplotlib
 matplotlib.use('Agg')
 import pickle
@@ -19,6 +21,12 @@ from mpl_toolkits.basemap import Basemap
 
 SWRCFS = os.getenv('SWRCFS')
 SWRCFSP = os.getenv('SWRCFSP')
+
+def eastern_time_label(utc_stamp):
+    """Convert WRF YYYYMMDDHH UTC timestamps to US Eastern time for display."""
+    utc_dt = datetime.strptime(str(utc_stamp), '%Y%m%d%H').replace(tzinfo=timezone.utc)
+    return utc_dt.astimezone(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %I:%M %p %Z')
+
 
 def Read_WRF_PRCP(files):
     flag=Dataset(files)
@@ -107,9 +115,9 @@ def plot_data(lat,lon,data,range_,colorbar,title,label_name):
           urcrnrlon=np.nanmax(lon),urcrnrlat=np.nanmax(lat),\
           projection='mill',resolution='h')
     parallels=np.arange(0.,90,5)
-    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=16, color='none')
+    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=32, color='none')
     meridians=np.arange(180.,360.,5)
-    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=16, color='none')
+    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=32, color='none')
     m.drawcoastlines()
     m.drawstates(linewidth=2.0)
     m.drawcountries()
@@ -120,9 +128,9 @@ def plot_data(lat,lon,data,range_,colorbar,title,label_name):
     normi=matplotlib.colors.BoundaryNorm(clevs,colorbar.N)
     cs=m.contourf(x,y,tp,clevs,norm=normi,cmap=colorbar)
     cbar=m.colorbar(cs,location='right',pad="5%",ticks=range_)
-    cbar.set_label(label_name,fontsize=16)
-    cbar.ax.tick_params(labelsize=16)
-    plt.title(title,fontsize=24)
+    cbar.set_label(label_name,fontsize=32)
+    cbar.ax.tick_params(labelsize=32)
+    plt.title(title,fontsize=32)
 
 def plot_data_1(lat,lon,data,data1,range_,colorbar,colorbar1,title,label_name):
     #m=Basemap(llcrnrlon=-80.066,llcrnrlat=34.849,\
@@ -132,9 +140,9 @@ def plot_data_1(lat,lon,data,data1,range_,colorbar,colorbar1,title,label_name):
           urcrnrlon=np.nanmax(lon),urcrnrlat=np.nanmax(lat),\
           projection='mill',resolution='h')
     parallels=np.arange(0.,90,5)
-    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=16, color='none')
+    m.drawparallels(parallels,labels=[1,0,0,0],fontsize=32, color='none')
     meridians=np.arange(180.,360.,5)
-    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=16, color='none')
+    m.drawmeridians(meridians,labels=[0,0,0,1],fontsize=32, color='none')
     m.drawcoastlines()
     m.drawstates()
     m.drawcountries()
@@ -145,23 +153,21 @@ def plot_data_1(lat,lon,data,data1,range_,colorbar,colorbar1,title,label_name):
     normi=matplotlib.colors.BoundaryNorm(clevs,colorbar.N)
     cs=m.contourf(x,y,tp,clevs,norm=normi,cmap=colorbar,alpha=0.5)
     cbar=m.colorbar(cs,location='right',pad="2%",ticks=range_)
-    cbar.set_label('Liquid: '+label_name,fontsize=16)
-    cbar.ax.tick_params(labelsize=16)
+    cbar.set_label('Liquid: '+label_name,fontsize=32)
+    cbar.ax.tick_params(labelsize=32)
     tp=data1.copy()
     tp[tp>=np.nanmax(tp)]=np.nanmax(tp)-0.0001
     clevs=range_
     normi=matplotlib.colors.BoundaryNorm(clevs,colorbar1.N)
     cs=m.contourf(x,y,tp,clevs,norm=normi,cmap=colorbar1,alpha=0.5)
     cbar=m.colorbar(cs,location='bottom',pad="5%",ticks=range_)
-    cbar.set_label('Frozen: '+label_name,fontsize=16)
-    cbar.ax.tick_params(labelsize=16)
-    plt.title(title,fontsize=24)
+    cbar.set_label('Frozen: '+label_name,fontsize=32)
+    cbar.ax.tick_params(labelsize=32)
+    plt.title(title,fontsize=32)
 
 def Thread(fcstdate,files,initdate,idx,fffffck):
     prcp_range=np.array([0,0.1,2,5,10,15,20,25,30,35,40,45,50,75,100,125,150,175])
     snow_range=np.array([0,0.04,0.2,0.4,0.8,1.2,1.6,2,2.8,4,6,8,10])
-    stp_range=np.arange(0,17,1)+1
-    li_range=np.arange(-18,19,2)
     cape_range=np.arange(500,5100,200)
     updraft_range=np.arange(0,4.1,0.25)
     dbz_range = np.arange(0, 51, 3)
@@ -178,33 +184,28 @@ def Thread(fcstdate,files,initdate,idx,fffffck):
     except:
         snow1 = np.zeros_like(snow)  # Handle case when previous file is missing
 
-    stp=calculate_stp(flag)
     mucape=calculate_mucape(flag)
-    li=calculate_li(flag)
 
-    figure=plt.figure(figsize=(51,22))
-    plt.subplot(2,3,6)
-    plot_data(lat,lon,snow,snow_range,plt.get_cmap('cool'),
-              'Accumulated Snow Depth Valid@ '+fcstdate+'\nInit@ '+initdate,'inches')
-    plt.subplot(2, 3, 5)
-    plot_data(lat, lon, dbz, dbz_range, cmaps.prcp_1,
-              'WRF Forecast Reflectivity Valid@ ' + fcstdate + '\nInit@ ' + initdate, 'dBZ')
-#    plt.subplot(2,3,5)
-#    plot_data(lat,lon,updraft2,updraft_range,cmaps.precip3_16lev,'Updraft at LFC Valid@ '+fcstdate+'\nInit@ '+initdate,'m/s')
-    plt.subplot(2,3,4)
-    plot_data(lat,lon,li,li_range,cmaps.hotcolr_19lev_r,'Lifted Index Valid@ '+fcstdate+'\nInit@ '+initdate,'Celsius')
-    plt.subplot(2,3,3)
-    plot_data(lat,lon,mucape,cape_range,cmaps.MPL_Reds,'Most Unstable CAPE Valid@ '+fcstdate+'\nInit@ '+initdate,'J/kg')
-    plt.subplot(2,3,2)
-    plot_data(lat,lon,stp,stp_range,cmaps.NMCRef,'Significant Tornado Parameter Valid@ '+fcstdate+'\nInit@ '+initdate,'')
-    plt.subplot(2,3,1)
+    valid_et = eastern_time_label(fcstdate)
+    init_et = eastern_time_label(initdate)
+    figure=plt.figure(figsize=(36,26))
+    plt.subplot(2,2,1)
     try:
-        plot_data(lat,lon,prcp-prcp1,prcp_range,cmaps.prcp_1,'Hourly Precipitation Valid@ '+fcstdate+'\nInit@ '+initdate,'mm/hr')
-    except:
-        plot_data(lat,lon,prcp,prcp_range,cmaps.prcp_1,'Hourly Solid Precipitation Valid@ '+fcstdate+'\nInit@ '+initdate,'mm/hr')
-        pass
-
-    plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.12,hspace=0.1)
+        plot_data(lat,lon,prcp-prcp1,prcp_range,cmaps.prcp_1,
+                  'Hourly Precipitation Valid@ '+valid_et+'\nInit@ '+init_et,'mm/hr')
+    except NameError:
+        plot_data(lat,lon,prcp,prcp_range,cmaps.prcp_1,
+                  'Hourly Solid Precipitation Valid@ '+valid_et+'\nInit@ '+init_et,'mm/hr')
+    plt.subplot(2,2,2)
+    plot_data(lat,lon,mucape,cape_range,cmaps.MPL_Reds,
+              'Most Unstable CAPE Valid@ '+valid_et+'\nInit@ '+init_et,'J/kg')
+    plt.subplot(2,2,3)
+    plot_data(lat,lon,dbz,dbz_range,cmaps.prcp_1,
+              'WRF Forecast Reflectivity Valid@ '+valid_et+'\nInit@ '+init_et,'dBZ')
+    plt.subplot(2,2,4)
+    plot_data(lat,lon,snow,snow_range,plt.get_cmap('cool'),
+              'Accumulated Snow Depth Valid@ '+valid_et+'\nInit@ '+init_et,'inches')
+    plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.20,hspace=0.22)
     plt.savefig(SWRCFSP+'/SWRC_1km_fcst/'+initdate+'/Surface_'+initdate+'_'+str(int(idx))+'.png')
     plt.close()
 
