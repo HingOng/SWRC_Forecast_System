@@ -34,13 +34,22 @@ def calculate_pressure_level(file_name,pressure_level):
     td=wrf.getvar(flag,'rh',timeidx=0,meta=False)
     pressure=wrf.getvar(flag,'pressure',timeidx=0,meta=False)
     trans=wrf.getvar(flag,'uvmet',timeidx=0,meta=False)
-    u=trans[0,:]
-    v=trans[1,:]
+    u=trans[0,:]*1.943844
+    v=trans[1,:]*1.943844
     tc850=wrf.interplevel(tc,pressure,pressure_level,missing=np.nan,meta=False)
     td850=wrf.interplevel(td,pressure,pressure_level,missing=np.nan,meta=False)
     u850=wrf.interplevel(u,pressure,pressure_level,missing=np.nan,meta=False)
     v850=wrf.interplevel(v,pressure,pressure_level,missing=np.nan,meta=False)
     return flag.variables['XLAT'][0,:,:],flag.variables['XLONG'][0,:,:],tc850,td850,u850,v850
+
+def calculate_surface(file_name):
+    flag=flag=Dataset(file_name)
+    tc=wrf.getvar(flag,'T2',timeidx=0,meta=False) - 273.15
+    td=wrf.getvar(flag,'rh2',timeidx=0,meta=False)
+    trans=wrf.getvar(flag,'uvmet10',timeidx=0,meta=False)
+    u=trans[0,:]*1.943844
+    v=trans[1,:]*1.943844
+    return flag.variables['XLAT'][0,:,:],flag.variables['XLONG'][0,:,:],tc,td,u,v
 
 def plot_rh_temp_wind(lat,lon,t,rh,u,v,title,rhmin,rhmax,tmin,tmax,cmap,interval):
     warnings.simplefilter('ignore')
@@ -70,7 +79,7 @@ def plot_rh_temp_wind(lat,lon,t,rh,u,v,title,rhmin,rhmax,tmin,tmax,cmap,interval
     cs2=m.contour(x,y,signal.convolve2d(t,window,boundary='symm',mode='same'),clevs,colors=['red'],linewidths=2.0)
     plt.clabel(cs2,inline=False,inline_spacing=3,fontsize=32,colors='red',fmt='%.1f')
 
-    cs3=m.quiver(x[::11,::11],y[::11,::11],u[::11,::11],v[::11,::11],np.hypot(u[::11,::11],v[::11,::11]),units='dots',scale=0.6,width=2,minlength=1.2,cmap='BuPu')
+    cs3=m.barbs(x[::22,::22],y[::22,::22],u[::22,::22],v[::22,::22])
     plt.title(title,fontsize=32)
     #cb=m.colorbar(cs2,"left", size="5%", pad="2%")
     #cb.set_label('Dew Point Temperature (Centigrade)')
@@ -91,8 +100,15 @@ def Thread(fcstdate,files,initdate,idx):
         tdmax=np.nanmax(cdatd)
         tmin=np.nanmin(cdat)
         tmax=np.nanmax(cdat)
-        plt.subplot(2,2,i+1)
-        plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"CDA PHSnABI + Wind "+str(int(pressure))+" hPa Valid@ "+valid_et+"\nInit@ "+init_et,tdmin,tdmax,tmin,tmax,'jet',2.5)
+        plt.subplot(2,2,i+2)
+        plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"Temperature (\N{DEGREE SIGN}C) & Wind @ "+str(int(pressure))+" hPa Valid@ "+valid_et+"\nInit@ "+init_et,tdmin,tdmax,tmin,tmax,'jet',2.5)
+    cdalat,cdalon,cdat,cdatd,cdau,cdav=calculate_surface(files)
+    tdmin=np.nanmin(cdatd)
+    tdmax=np.nanmax(cdatd)
+    tmin=np.nanmin(cdat)
+    tmax=np.nanmax(cdat)
+    plt.subplot(2,2,1)
+    plot_rh_temp_wind(cdalat,cdalon,cdat,cdatd,cdau,cdav,"Temperature (\N{DEGREE SIGN}C) @ 2 m & Wind @ 10 m Valid@ "+valid_et+"\nInit@ "+init_et,tdmin,tdmax,tmin,tmax,'jet',2.5)
     plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.20,hspace=0.20)
     plt.savefig(SWRCFSP+'/SWRC_1km_fcst/'+initdate+'/Upper_'+initdate+'_'+str(int(idx))+'.png')
     plt.close()
