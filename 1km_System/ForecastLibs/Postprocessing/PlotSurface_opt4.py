@@ -32,14 +32,14 @@ def Read_WRF_PRCP(files):
     flag=Dataset(files)
     lat=flag.variables['XLAT'][0,:,:]
     lon=flag.variables['XLONG'][0,:,:]
-    prcp=flag.variables['RAINNC'][0,:,:]+flag.variables['RAINC'][0,:,:]
+    prcp=flag.variables['GRAUPELNC'][0,:,:]+flag.variables['HAILNC'][0,:,:]
     return lat,lon,prcp
 
 def Read_WRF_SNOW(files):
     flag=Dataset(files)
     lat=flag.variables['XLAT'][0,:,:]
     lon=flag.variables['XLONG'][0,:,:]
-    snow=flag.variables['SNOW'][0,:,:] * 0.0393701  # Convert mm to inches
+    snow=flag.variables['SNOWFALLAC'][0,:,:] * 0.0393701  # Convert mm to inches
     snow = np.clip(snow, 0, 10)  # Limit max snow to 10 inches
     return lat,lon,snow
 
@@ -182,6 +182,7 @@ def Thread(fcstdate,files,initdate,idx,fffffck):
         lat,lon,snow1=Read_WRF_SNOW(fffffck)
         print(np.max(prcp),np.min(prcp),np.max(prcp1),np.min(prcp1))
     except:
+        prcp1 = np.zeros_like(prcp)
         snow1 = np.zeros_like(snow)  # Handle case when previous file is missing
 
     mucape=calculate_mucape(flag)
@@ -190,21 +191,17 @@ def Thread(fcstdate,files,initdate,idx,fffffck):
     init_et = eastern_time_label(initdate)
     figure=plt.figure(figsize=(36,26))
     plt.subplot(2,2,1)
-    try:
-        plot_data(lat,lon,prcp-prcp1,prcp_range,cmaps.prcp_1,
-                  'Hourly Precipitation Valid@ '+valid_et+'\nInit@ '+init_et,'mm/hr')
-    except NameError:
-        plot_data(lat,lon,prcp,prcp_range,cmaps.prcp_1,
-                  'Hourly Solid Precipitation Valid@ '+valid_et+'\nInit@ '+init_et,'mm/hr')
+    plot_data(lat,lon,dbz,dbz_range,cmaps.prcp_1,
+              'WRF Forecast Reflectivity Valid@ '+valid_et+'\nInit@ '+init_et,'dBZ')
     plt.subplot(2,2,2)
     plot_data(lat,lon,mucape,cape_range,cmaps.MPL_Reds,
               'Most Unstable CAPE Valid@ '+valid_et+'\nInit@ '+init_et,'J/kg')
     plt.subplot(2,2,3)
-    plot_data(lat,lon,dbz,dbz_range,cmaps.prcp_1,
-              'WRF Forecast Reflectivity Valid@ '+valid_et+'\nInit@ '+init_et,'dBZ')
-    plt.subplot(2,2,4)
     plot_data(lat,lon,snow,snow_range,plt.get_cmap('cool'),
-              'Accumulated Snow Depth Valid@ '+valid_et+'\nInit@ '+init_et,'inches')
+              'Accumulated Snowfall Valid@ '+valid_et+'\nInit@ '+init_et,'inches')
+    plt.subplot(2,2,4)
+    plot_data(lat,lon,prcp,prcp_range,cmaps.prcp_1,
+              'Accumulated Graupel+Hail Valid@ '+valid_et+'\nInit@ '+init_et,'mm')
     plt.subplots_adjust(0.05,0.05,0.95,0.95,wspace=0.20,hspace=0.22)
     plt.savefig(SWRCFSP+'/SWRC_1km_fcst/'+initdate+'/Surface_'+initdate+'_'+str(int(idx))+'.png')
     plt.close()
