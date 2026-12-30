@@ -84,7 +84,7 @@ img {vertical-align: middle;}
 </head>
 <body>
 
-<h2>Surface Variables</h2>
+<h2>Precipitation and Convection Variables</h2>
 <div class=\"slideshow-container\">
 """
 
@@ -92,7 +92,7 @@ header2 = """  <a class=\"prev\" onclick=\"plusSlides(-1, 0)\">&#10094;</a>
   <a class=\"next\" onclick=\"plusSlides(1, 0)\">&#10095;</a>
 </div>
 
-<h2>Upper Levels</h2>
+<h2>Temperature, Humidity, & Wind</h2>
 <div class=\"slideshow-container\">
 """
 
