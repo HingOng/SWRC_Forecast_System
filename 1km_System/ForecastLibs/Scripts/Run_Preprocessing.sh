@@ -140,12 +140,12 @@ eta_levels   =   1.0000, 0.9980, 0.9940, 0.9870, 0.9750, 0.9590,
          0.0097, 0.0047, 0.0000,
 use_adaptive_time_step              = .true.
 step_to_output_time                 = .true.
-target_cfl                          = 0.9
-target_hcfl                         = 0.9
+target_cfl                          = 1.2
+target_hcfl                         = 0.84
 max_step_increase_pct               = 5
-starting_time_step                  = 10
-max_time_step                       = 60
-min_time_step                       = 5
+starting_time_step                  = -1
+max_time_step                       = -1
+min_time_step                       = -1
 /
 &dfi_control
 /
